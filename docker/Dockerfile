@@ -1,9 +1,9 @@
 FROM python:3.11-slim
-USER edgepass-user
 
 # ----------------------------
 # Working directory
 # ----------------------------
+USER edgepass-user
 WORKDIR /app
 
 # ----------------------------
