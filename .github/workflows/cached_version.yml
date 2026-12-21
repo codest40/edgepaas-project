@@ -1,4 +1,4 @@
-name: Cached EdgePaaS Pipeline (Terraform → Build → Deploy)
+name: EdgePaaS Pipeline (Cached Build)
 
 on:
 # push: {}
