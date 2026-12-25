@@ -46,14 +46,23 @@ systemctl start docker
 
 # Wait for Docker daemon to be fully ready
 echo "Waiting for Docker daemon to be ready..."
+
+docker_ready=false
 for i in {1..20}; do
   if docker info >/dev/null 2>&1; then
+    docker_ready=true
     echo "Docker daemon is ready!"
     break
   fi
+
   echo "Docker not ready yet... retrying ($i/20)"
   sleep 3
 done
+
+if [[ "$docker_ready" != true ]]; then
+  echo "Docker failed to become ready"
+  exit 1
+fi
 
 # Mark initialization complete
 touch "$SENTINEL"
