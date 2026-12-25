@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-DEVICE="/dev/nvme1n1"
+#DEVICE="/dev/nvme1n1"
+DEVICE="/dev/sdf"
 MOUNT="/var/lib/docker"
 LABEL="docker-data"
 SENTINEL="$MOUNT/.docker-ebs-initialized"
