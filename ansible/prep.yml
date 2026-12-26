@@ -53,6 +53,7 @@
       EMAIL_PASS: secret
       DUCKDNS_TOKEN: string
       DOMAIN: string
+      MONITORING_DOMAIN: string
       MONITORING_NETWORK: string
       GRAFANA_CONTAINER: string
       PROMETHEUS_CONTAINER: string
@@ -357,6 +358,7 @@
   ansible.builtin.shell: bash /home/ec2-user/setup_ssl.sh
   environment:
     DOMAIN: "{{ DOMAIN }}"
+MONITORING_DOMAIN: "{{ MONITORING_DOMAIN }}"
     EMAIL_TO: "{{ EMAIL_TO }}"
     DUCKDNS_TOKEN: "{{ DUCKDNS_TOKEN }}"
   register: ssl_setup
