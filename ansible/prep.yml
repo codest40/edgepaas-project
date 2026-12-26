@@ -381,7 +381,7 @@
 
 - name: Check whether SSL certificate exists
   ansible.builtin.stat:
-    path: /etc/letsencrypt/live/edgepaas.duckdns.org/fullchain.pem
+    path: "/etc/letsencrypt/live/{{ DOMAIN }}/fullchain.pem"
   register: ssl_certificate
 
 # -----------------------------
