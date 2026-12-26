@@ -59,7 +59,7 @@ jobs:
           fi
           echo "$SHORT_SHA" > build_version.txt
           echo "BUILD_VERSION=$SHORT_SHA" >> $GITHUB_ENV
-          echo "build_version=$SHORT_SHA" >> $GITHUB_OUTPUT
+          echo "build_version=$SHORT_SHA" >> $GITHUB_OUTPUT 
 
       - name: Upload build version
         uses: actions/upload-artifact@v4
