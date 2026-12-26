@@ -48,7 +48,7 @@
 
 - name: Create Node Exporter Prometheus target
   copy:
-    dest: "{{ PROMETHEUS_TARGETS_DIR }}/node_exporter.yml"
+    dest: "{{ PROMETHEUS_TARGETS_DIR }}/node.yml"
     content: |
       - targets: ["{{ NODE_EXPORTER_CONTAINER }}:9100"]
         labels:
