@@ -1,3 +1,4 @@
+
 ---
 # =============================================================================
 # EdgePaaS Post-Deployment Checks, Alerts, and Old Container Cleanup
@@ -8,66 +9,45 @@
     msg: "FINAL CHECKS SECTION"
 
 # -----------------------------
-# Port Reachability Checks
+# Port Reachability Check
 # -----------------------------
-- name: Check if ACTIVE_COLOR exists and is non-empty
-  ansible.builtin.stat:
-    path: /opt/edgepaas/ACTIVE_COLOR
-  register: active_color_stat
-
-- name: Wait for application ports to be reachable
+- name: Wait for new application port to be reachable
   ansible.builtin.wait_for:
     host: "{{ health_host }}"
-    port: "{{ item }}"
+    port: "{{ nginx_inactive_port }}"
     timeout: 5
-  loop: >-
-    {{
-      [nginx_inactive_port]
-      + ([nginx_active_port] if active_color_stat.stat.exists and active_color_stat.stat.size > 0 else [])
-    }}
-  loop_control:
-    label: "Port {{ item }}"
-  register: port_results
+  register: port_result
   ignore_errors: true
 
-- name: Log port check results
+- name: Log port check result
   ansible.builtin.debug:
     msg: >-
-      {% if item.failed %}
-        [EDGEPAAS_HEALTHCHECK_FAILED] Port {{ item.item }} unreachable on {{ health_host }}
+      {% if port_result.failed | default(false) %}
+        [EDGEPAAS_HEALTHCHECK_FAILED] Port {{ nginx_inactive_port }} unreachable on {{ health_host }}
       {% else %}
-        [EDGEPAAS_HEALTHCHECK_OK] Port {{ item.item }} reachable on {{ health_host }}
+        [EDGEPAAS_HEALTHCHECK_OK] Port {{ nginx_inactive_port }} reachable on {{ health_host }}
       {% endif %}
-  loop: "{{ port_results.results }}"
 
 # -----------------------------
-# HTTP Checks
+# HTTP Check
 # -----------------------------
-- name: HTTP GET checks on application ports
+- name: HTTP GET check on new application port
   ansible.builtin.uri:
-    url: "http://{{ health_host }}:{{ item }}"
+    url: "http://{{ health_host }}:{{ nginx_inactive_port }}"
     method: GET
     status_code: 200
     timeout: 5
-  loop: >-
-    {{
-       [nginx_inactive_port]
-       + ([nginx_active_port] if active_color_stat.stat.exists and active_color_stat.stat.size > 0 else [])
-    }}
-  loop_control:
-    label: "HTTP check on port {{ item }}"
-  register: http_results
+  register: http_result
   ignore_errors: true
 
-- name: Log HTTP check results
+- name: Log HTTP check result
   ansible.builtin.debug:
     msg: >-
-      {% if item.failed %}
-        [EDGEPAAS_HEALTHCHECK_FAILED] HTTP endpoint http://{{ health_host }}:{{ item.item }} failed
+      {% if http_result.failed | default(false) %}
+        [EDGEPAAS_HEALTHCHECK_FAILED] HTTP endpoint http://{{ health_host }}:{{ nginx_inactive_port }} failed
       {% else %}
-        [EDGEPAAS_HEALTHCHECK_OK] HTTP endpoint http://{{ health_host }}:{{ item.item }} OK
+        [EDGEPAAS_HEALTHCHECK_OK] HTTP endpoint http://{{ health_host }}:{{ nginx_inactive_port }} OK
       {% endif %}
-  loop: "{{ http_results.results }}"
 
 # -----------------------------
 # Application Health Endpoints
@@ -111,10 +91,10 @@
 - name: Log all health endpoint results
   ansible.builtin.debug:
     msg:
-      - "/health        → {{ 'OK' if not health_endpoint.failed else 'FAILED' }}"
-      - "/health/ready  → {{ 'OK' if not health_ready.failed else 'FAILED' }}"
-      - "/health/system → {{ 'OK' if not health_system.failed else 'FAILED' }}"
-      - "/health/live   → {{ 'OK' if not health_live.failed else 'FAILED' }}"
+      - "/health        → {{ 'OK' if not (health_endpoint.failed | default(false)) else 'FAILED' }}"
+      - "/health/ready  → {{ 'OK' if not (health_ready.failed | default(false)) else 'FAILED' }}"
+      - "/health/system → {{ 'OK' if not (health_system.failed | default(false)) else 'FAILED' }}"
+      - "/health/live   → {{ 'OK' if not (health_live.failed | default(false)) else 'FAILED' }}"
 
 # -----------------------------
 # Aggregate FINAL Health Result
@@ -123,12 +103,12 @@
   ansible.builtin.set_fact:
     final_healthcheck_failed: >-
       {{
-        (port_results.results | selectattr('failed', 'equalto', true) | list | length > 0)
-        or (http_results.results | selectattr('failed', 'equalto', true) | list | length > 0)
-        or health_endpoint.failed
-        or health_ready.failed
-        or health_system.failed
-        or health_live.failed
+        (port_result.failed | default(false))
+        or (http_result.failed | default(false))
+        or (health_endpoint.failed | default(false))
+        or (health_ready.failed | default(false))
+        or (health_system.failed | default(false))
+        or (health_live.failed | default(false))
       }}
 
 # -----------------------------
@@ -152,8 +132,10 @@
       Immediate attention required.
   when: final_healthcheck_failed
 
-
-- name: Rollback if active container suddenly decides to become sick
+# -----------------------------
+# ROLLBACK ON FAILURE
+# -----------------------------
+- name: Rollback if new container fails final health checks
   ansible.builtin.template:
     src: nginx.conf.j2
     dest: /etc/nginx/conf.d/edgepaas.conf
@@ -164,16 +146,14 @@
   vars:
     active_port: "{{ rollback_port }}"
     inactive_port: "{{ next_active_port }}"
-    ssl_present: "{{ ssl_setup.changed | default(false) }}"
+    ssl_present: "{{ ssl_certificate.stat.exists }}"
   become: true
   when: final_healthcheck_failed
-
 
 - name: Test nginx config
   ansible.builtin.command: nginx -t
   become: true
   when: final_healthcheck_failed
-
 
 - name: Reload nginx
   ansible.builtin.service:
@@ -240,5 +220,5 @@
 # -----------------------------
 - name: Health check completed
   ansible.builtin.debug:
-    msg: "✅ Final healthcheck completed and old container cleaned up on {{ inventory_hostname }} at {{ ansible_date_time.iso8601 }} "
+    msg: "✅ Final healthcheck completed and old container cleaned up on {{ inventory_hostname }} at {{ ansible_date_time.iso8601 }}"
 
