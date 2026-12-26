@@ -34,7 +34,7 @@ server {
 # Monitoring domain
 server {
     listen 80;
-    server_name {{ MONITORING_DOMAIN }};
+    server_name edgepaas-monitoring.duckdns.org;
 
     server_tokens off;
 
@@ -98,7 +98,7 @@ server {
 # HTTPS monitoring server
 server {
     listen 443 ssl http2;
-    server_name {{ MONITORING_DOMAIN }};
+    server_name  edgepaas-monitoring.duckdns.org;
 
     ssl_certificate /etc/letsencrypt/live/edgepaas.duckdns.org/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/edgepaas.duckdns.org/privkey.pem;
