@@ -1,15 +1,12 @@
+
 # EdgePaaS blue-green routing configuration
 
-# upstream backends
+# upstream backend
 upstream active_backend {
     server 127.0.0.1:{{ active_port }};
 }
 
-upstream inactive_backend {
-    server 127.0.0.1:{{ inactive_port }};
-}
-
-# Server config
+# Application domain
 server {
     listen 80 default_server;
     server_name edgepaas.duckdns.org;
@@ -32,6 +29,14 @@ server {
         proxy_set_header Connection "";
     }
     {% endif %}
+}
+
+# Monitoring domain
+server {
+    listen 80;
+    server_name {{ MONITORING_DOMAIN }};
+
+    server_tokens off;
 
     # Prometheus metrics endpoint (HTTP always active)
     location = /prometheus { return 301 /prometheus/; }
@@ -60,7 +65,7 @@ server {
     }
 }
 
-# HTTPS server
+# HTTPS application server
 {% if ssl_present %}
 server {
     listen 443 ssl http2 default_server;
@@ -88,6 +93,18 @@ server {
         # disable closing backend connection (persistent)
         proxy_set_header Connection "";
     }
+}
+
+# HTTPS monitoring server
+server {
+    listen 443 ssl http2;
+    server_name {{ MONITORING_DOMAIN }};
+
+    ssl_certificate /etc/letsencrypt/live/edgepaas.duckdns.org/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/edgepaas.duckdns.org/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers "HIGH:!aNULL:!MD5";
 
     # -----------------------------
     # Prometheus metrics endpoint
@@ -110,7 +127,7 @@ server {
 
     # -----------------------------
     # Grafana dashboards
-    # Forward all /grafana/ requests to the local Grafana service, preserving the original URI so grafana handless the rest
+    # Forward all /grafana/ requests to the local Grafana service, preserving the original URI so grafana handles the rest
     # -----------------------------
     location /grafana/ {
         proxy_pass http://127.0.0.1:3000$request_uri;
