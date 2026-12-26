@@ -1,3 +1,4 @@
+
 ---
 # =============================================================================
 # EdgePaaS Deployment Pipeline (Blue-Green) with Docker
@@ -218,7 +219,8 @@
     msg: "DATABASE_URL is taken from {{ database_url_source }}"
 
 # -----------------------------
-# Healthcheck.. For the FastAPI App, /health chekc success is enough to indicate it is ready for swap
+# Healthcheck
+# For the FastAPI App, /health success is enough to indicate readiness for swap
 # -----------------------------
 
 - name: Wait for mapped inactive port to be open
@@ -226,18 +228,6 @@
     host: "{{ health_host }}"
     port: "{{ nginx_inactive_port }}"
     timeout: 10
-  ignore_errors: true
-
-- name: HTTP check against mapped port
-  uri:
-    url: "http://{{ health_host }}:{{ nginx_inactive_port }}"
-    method: GET
-    status_code: 200
-    timeout: 5
-  register: health_check_port
-  retries: 5
-  delay: 3
-  until: health_check_port.status == 200
   ignore_errors: true
 
 - name: HTTP check /health endpoint
@@ -254,9 +244,7 @@
 
 - name: Show healthcheck results
   ansible.builtin.debug:
-    msg:
-      - "Port check status: {{ health_check_port.status }}"
-      - "/health endpoint status: {{ health_check_endpoint.status }}"
+    msg: "/health endpoint status: {{ health_check_endpoint.status }}"
 
 # -----------------------------
 # Failure Alert
@@ -272,17 +260,15 @@
     subject: "❌ EdgePaaS Health Check Failure"
     body: |
       Pipeline Health check failed at {{ ansible_date_time.iso8601 }}!
-      -  Port status: {{ health_check_port.status }}
       - /health status: {{ health_check_endpoint.status }}
-  when: health_check_port.status != 200 or health_check_endpoint.status != 200
+  when: health_check_endpoint.status != 200
 
-- name: Fail if any health check failed
+- name: Fail if health check failed
   fail:
     msg: |
       ❌ Health check failed! Details:
-      - Port check status: {{ health_check_port.status }}
-      - /health endpoint status: {{ health_check_endpoint.status }}
-  when: health_check_port.status != 200 or health_check_endpoint.status != 200
+      - /health status: {{ health_check_endpoint.status }}
+  when: health_check_endpoint.status != 200
 
 # -----------------------------
 # Swap and Activate New Version
@@ -302,7 +288,6 @@
       - "NEW ACTIVE → {{ next_active_color }} on {{ next_active_port }}"
       - "ROLLBACK   → {{ rollback_color }} on {{ rollback_port }}"
 
-# Backup existing configuration
 - name: Back up existing nginx configuration
   ansible.builtin.copy:
     src: /etc/nginx/conf.d/edgepaas.conf
@@ -313,7 +298,6 @@
     mode: '0644'
   become: true
 
-# Install candidate and validate
 - name: Install and validate new nginx configuration
   block:
 
@@ -341,12 +325,6 @@
         state: reloaded
       become: true
 
-    - name: Remove nginx configuration backup
-      ansible.builtin.file:
-        path: /etc/nginx/conf.d/edgepaas.conf.backup
-        state: absent
-      become: true
-
   rescue:
 
     - name: Restore previous nginx configuration
@@ -365,6 +343,13 @@
           Nginx configuration validation or reload failed.
           Previous configuration has been restored.
           Deployment cannot continue.
+
+- name: Remove nginx configuration backup
+  ansible.builtin.file:
+    path: /etc/nginx/conf.d/edgepaas.conf.backup
+    state: absent
+  become: true
+  failed_when: false
 
 - name: Freeze swap state
   ansible.builtin.set_fact:
@@ -385,5 +370,4 @@
     state: started
     enabled: true
   become: true
-
 
