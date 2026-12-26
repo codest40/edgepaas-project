@@ -279,6 +279,7 @@ jobs:
           EMAIL_PASS: ${{ secrets.ALERT_EMAIL_PASSWORD }}
           DUCKDNS_TOKEN:  ${{ secrets.DUCKDNS_TOKEN }}
           DOMAIN: "edgepaas.duckdns.org"
+          MONITORING_DOMAIN: "edgepass-monitoring.duckdns.org"
           ANSIBLE_HOST_KEY_CHECKING: "false"
           DOCKER_VOLUME: "/var/lib/docker"
           MONITORING_NETWORK: edgepaas-net
