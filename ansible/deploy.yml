@@ -302,29 +302,69 @@
       - "NEW ACTIVE → {{ next_active_color }} on {{ next_active_port }}"
       - "ROLLBACK   → {{ rollback_color }} on {{ rollback_port }}"
 
-- name: Update nginx to new active container
-  ansible.builtin.template:
-    src: nginx.conf.j2
-    dest: /etc/nginx/conf.d/edgepaas.conf
+# Backup existing configuration
+- name: Back up existing nginx configuration
+  ansible.builtin.copy:
+    src: /etc/nginx/conf.d/edgepaas.conf
+    dest: /etc/nginx/conf.d/edgepaas.conf.backup
+    remote_src: true
     owner: root
     group: root
     mode: '0644'
-    force: true
-  vars:
-    active_port: "{{ next_active_port }}"
-    inactive_port: "{{ rollback_port }}"
-    ssl_present: "{{ ssl_setup.changed | default(false) }}"
   become: true
 
-- name: Test nginx config
-  ansible.builtin.command: nginx -t
-  become: true
+# Install candidate and validate
+- name: Install and validate new nginx configuration
+  block:
 
-- name: Reload nginx
-  ansible.builtin.service:
-    name: nginx
-    state: reloaded
-  become: true
+    - name: Update nginx configuration
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/conf.d/edgepaas.conf
+        owner: root
+        group: root
+        mode: '0644'
+        force: true
+      vars:
+        active_port: "{{ next_active_port }}"
+        inactive_port: "{{ rollback_port }}"
+        ssl_present: "{{ ssl_setup.changed | default(false) }}"
+      become: true
+
+    - name: Test nginx configuration
+      ansible.builtin.command: nginx -t
+      become: true
+
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+      become: true
+
+    - name: Remove nginx configuration backup
+      ansible.builtin.file:
+        path: /etc/nginx/conf.d/edgepaas.conf.backup
+        state: absent
+      become: true
+
+  rescue:
+
+    - name: Restore previous nginx configuration
+      ansible.builtin.copy:
+        src: /etc/nginx/conf.d/edgepaas.conf.backup
+        dest: /etc/nginx/conf.d/edgepaas.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      become: true
+
+    - name: Stop deployment after nginx configuration failure
+      ansible.builtin.fail:
+        msg: >-
+          Nginx configuration validation or reload failed.
+          Previous configuration has been restored.
+          Deployment cannot continue.
 
 - name: Freeze swap state
   ansible.builtin.set_fact:
