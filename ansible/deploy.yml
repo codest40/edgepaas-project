@@ -60,18 +60,6 @@
   register: docker_disk_result
   changed_when: "'already configured' not in docker_disk_result.stdout"
 
-- name: Ensure docker mount exists
-  ansible.builtin.wait_for:
-    path: /var/lib/docker
-    state: present
-    timeout: 60
-
-- name: Restart docker
-  ansible.builtin.service:
-    name: docker
-    state: restarted
-  become: true
-
 # -----------------------------
 # Pull Docker Images
 # -----------------------------
