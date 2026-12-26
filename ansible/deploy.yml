@@ -312,7 +312,7 @@
       vars:
         active_port: "{{ next_active_port }}"
         inactive_port: "{{ rollback_port }}"
-        ssl_present: "{{ ssl_setup.changed | default(false) }}"
+        ssl_present: "{{ ssl_certificate.stat.exists }}"
       become: true
 
     - name: Test nginx configuration
