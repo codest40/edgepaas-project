@@ -58,7 +58,7 @@
   ansible.builtin.command: /usr/local/bin/setup_docker_disk.sh
   become: true
   register: docker_disk_result
-  changed_when: "'already configured' not in docker_disk_result.stdout"
+  changed_when: "'already initialized and correctly mounted' not in docker_disk_result.stdout"
 
 # -----------------------------
 # Pull Docker Images
