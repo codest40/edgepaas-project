@@ -2,7 +2,8 @@
 #!/bin/bash
 set -euo pipefail
 
-DOMAIN=${DOMAIN:-edgepaas.duckdns.org}
+DOMAIN="${DOMAIN:-edgepaas.duckdns.org}"
+MONITORING_DOMAIN="${MONITORING_DOMAIN:-edgepaas-monitoring.duckdns.org}"
 EMAIL=${EMAIL_TO:-}
 CERTBOT_BIN=$(which certbot || echo "/usr/local/bin/certbot")
 CERT_FILE="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
@@ -40,21 +41,27 @@ EOF
 sudo chmod 600 "$DUCKDNS_INI"
 
 # -----------------------------
-# Ensure certificate exists and is valid
+# Ensure certificate exists and covers both domains
 # -----------------------------
-if [[ -f "$CERT_FILE" ]] && sudo openssl x509 -checkend 0 -noout -in "$CERT_FILE"; then
-    echo "✅ Certificate already exists and is valid, skipping issuance."
+if [[ -f "$CERT_FILE" ]] \
+    && sudo openssl x509 -checkend 0 -noout -in "$CERT_FILE" \
+    && sudo openssl x509 -checkhost "$DOMAIN" -noout -in "$CERT_FILE" \
+    && sudo openssl x509 -checkhost "$MONITORING_DOMAIN" -noout -in "$CERT_FILE"; then
+
+    echo "✅ Certificate already exists, is valid, and covers both domains. Skipping issuance."
+
 else
-    echo "❌ Certificate missing or expired, issuing via DuckDNS DNS-01..."
+    echo "❌ Certificate missing, expired, or missing a required domain. Issuing via DuckDNS DNS-01..."
 
     sudo "$CERTBOT_BIN" certonly \
         --authenticator dns-duckdns \
         --dns-duckdns-credentials "$DUCKDNS_INI" \
         --dns-duckdns-propagation-seconds 30 \
         -d "$DOMAIN" \
+        -d "$MONITORING_DOMAIN" \
         --non-interactive \
         --agree-tos \
         -m "$EMAIL"
 fi
 
-echo "✅ SSL setup complete for $DOMAIN"
+echo "✅ SSL setup complete for $DOMAIN and $MONITORING_DOMAIN"
