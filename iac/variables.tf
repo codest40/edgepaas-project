@@ -1,16 +1,9 @@
-# ----------------------------
-# Profile
-# ----------------------------
-#variable "profile" {
-#  description = "Profile"
-#  type        = string
-#}
 
 # ----------------------------
 # VPC
 # ----------------------------
 variable "vpc_cidr" {
-  description = "CIDR block for the VPC" # Platform-wide network range
+  description = "CIDR block for the VPC"
   type        = string
   default     = "10.20.0.0/16"
 }
@@ -19,22 +12,22 @@ variable "vpc_cidr" {
 # Subnets
 # ----------------------------
 variable "public_subnets" {
-  description = "List of public subnet CIDRs" # Public subnets for edge nodes
+  description = "List of public subnet CIDRs"
   type        = list(string)
-  default     = ["10.20.1.0/24", "10.20.2.0/24"]
+  default     = ["10.20.1.0/24"]
 }
 
 variable "azs" {
-  description = "Allowed availability zones" # AZs for public subnets
+  description = "Allowed availability zones"
   type        = list(string)
-  default     = ["us-east-1a", "us-east-1b"]
+  default     = ["us-east-1a"]
 }
 
 # ----------------------------
 # Security Groups
 # ----------------------------
 variable "security_groups" {
-  description = "Set of security groups to create" # SGs for edge nodes
+  description = "Set of security groups to create"
   type        = set(string)
   default     = ["public-app"]
 }
@@ -43,7 +36,7 @@ variable "security_groups" {
 # CIDR Blocks
 # ----------------------------
 variable "cidr_blocks" {
-  description = "Set of IPs in CIDR" # Allowed source IPs for ingress
+  description = "Set of IPs in CIDR"
   type        = set(string)
 }
 
