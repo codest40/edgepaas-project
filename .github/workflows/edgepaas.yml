@@ -303,6 +303,7 @@ jobs:
 # Prepare Report
 # --------------------------------------------------
   final_report:
+    if: Always()
     name: Final Pipeline Email Report
     needs: [terraform, build, deploy]
     runs-on: ubuntu-latest
