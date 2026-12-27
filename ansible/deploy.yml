@@ -1,5 +1,3 @@
-
----
 # =============================================================================
 # EdgePaaS Deployment Pipeline (Blue-Green) with Docker
 # =============================================================================
@@ -219,8 +217,8 @@
     msg: "DATABASE_URL is taken from {{ database_url_source }}"
 
 # -----------------------------
-# Healthcheck
-# For the FastAPI App, /health success is enough to indicate readiness for swap
+# Pre-Switch Health Checks
+# The replacement container must pass all three checks before Nginx is updated.
 # -----------------------------
 
 - name: Wait for mapped inactive port to be open
@@ -239,18 +237,45 @@
   register: health_check_endpoint
   retries: 5
   delay: 5
-  until: health_check_endpoint.status == 200
+  until: health_check_endpoint.status | default(0) == 200
   ignore_errors: true
 
-- name: Show healthcheck results
+- name: HTTP check /health/ready endpoint
+  uri:
+    url: "http://{{ health_host }}:{{ nginx_inactive_port }}/health/ready"
+    method: GET
+    status_code: 200
+    timeout: 5
+  register: readiness_check_endpoint
+  retries: 5
+  delay: 5
+  until: readiness_check_endpoint.status | default(0) == 200
+  ignore_errors: true
+
+- name: HTTP check /health/system endpoint
+  uri:
+    url: "http://{{ health_host }}:{{ nginx_inactive_port }}/health/system"
+    method: GET
+    status_code: 200
+    timeout: 5
+  register: system_health_check_endpoint
+  retries: 5
+  delay: 5
+  until: system_health_check_endpoint.status | default(0) == 200
+  ignore_errors: true
+
+- name: Show pre-switch healthcheck results
   ansible.builtin.debug:
-    msg: "/health endpoint status: {{ health_check_endpoint.status }}"
+    msg:
+      - "/health status: {{ health_check_endpoint.status | default('unavailable') }}"
+      - "/health/ready status: {{ readiness_check_endpoint.status | default('unavailable') }}"
+      - "/health/system status: {{ system_health_check_endpoint.status | default('unavailable') }}"
 
 # -----------------------------
 # Failure Alert
 # -----------------------------
 
-- name: Send alert email if health check failed
+- name: Send alert email if any pre-switch health check failed
   mail:
     host: smtp.gmail.com
     port: 587
@@ -259,16 +284,32 @@
     to: "{{ EMAIL_TO }}"
     subject: "❌ EdgePaaS Health Check Failure"
     body: |
-      Pipeline Health check failed at {{ ansible_date_time.iso8601 }}!
-      - /health status: {{ health_check_endpoint.status }}
-  when: health_check_endpoint.status != 200
+      Pipeline health checks failed at {{ ansible_date_time.iso8601 }}!
 
-- name: Fail if health check failed
+      - /health status: {{ health_check_endpoint.status | default('unavailable') }}
+      - /health/ready status: {{ readiness_check_endpoint.status | default('unavailable') }}
+      - /health/system status: {{ system_health_check_endpoint.status | default('unavailable') }}
+
+      The replacement container was not promoted. Nginx was not switched.
+  when: >
+    (health_check_endpoint.status | default(0) | int != 200) or
+    (readiness_check_endpoint.status | default(0) | int != 200) or
+    (system_health_check_endpoint.status | default(0) | int != 200)
+
+- name: Fail if any pre-switch health check failed
   fail:
     msg: |
-      ❌ Health check failed! Details:
-      - /health status: {{ health_check_endpoint.status }}
-  when: health_check_endpoint.status != 200
+      ❌ Pre-switch health checks failed! The replacement container will not be promoted.
+
+      - /health status: {{ health_check_endpoint.status | default('unavailable') }}
+      - /health/ready status: {{ readiness_check_endpoint.status | default('unavailable') }}
+      - /health/system status: {{ system_health_check_endpoint.status | default('unavailable') }}
+
+      Nginx has not been switched.
+  when: >
+    (health_check_endpoint.status | default(0) | int != 200) or
+    (readiness_check_endpoint.status | default(0) | int != 200) or
+    (system_health_check_endpoint.status | default(0) | int != 200)
 
 # -----------------------------
 # Swap and Activate New Version
@@ -370,4 +411,3 @@
     state: started
     enabled: true
   become: true
-
