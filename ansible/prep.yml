@@ -1,3 +1,4 @@
+
 ---
 # =============================================================================
 # EdgePaaS EC2 Preparation & Environment Setup Tasks
@@ -147,8 +148,8 @@
         )
     fail_msg: >
       ❌ Variable '{{ item.key }}' failed validation.
-      Expected type '{{ item.value }}'
-      but got value '{{ vars[item.key] }}'
+      Expected type '{{ item.value }}'.
+      The supplied value did not satisfy the expected format.
     success_msg: "✅ '{{ item.key }}' passed strict validation."
   loop: "{{ required_vars_schema | dict2items }}"
   loop_control:
@@ -175,7 +176,7 @@
     label: "{{ item.key }}"
 
 # -------------------------------------------------
-# Debug Output, Maske secrets
+# Debug Output, Mask secrets
 # -------------------------------------------------
 #- name: Display validated vars
 #  ansible.builtin.debug:
@@ -194,7 +195,6 @@
     msg: >
       All environment variables passed schema validation.
       Deployment is deterministic and safe.
-
 
 # -----------------------------
 # Host Identification
@@ -346,7 +346,7 @@
     state: present
   become: true
 
-- name: Install Certbot and DuckDNS plugi
+- name: Install Certbot and DuckDNS plugin
   ansible.builtin.pip:
     name:
       - certbot
@@ -358,7 +358,7 @@
   ansible.builtin.shell: bash /home/ec2-user/setup_ssl.sh
   environment:
     DOMAIN: "{{ DOMAIN }}"
-MONITORING_DOMAIN: "{{ MONITORING_DOMAIN }}"
+    MONITORING_DOMAIN: "{{ MONITORING_DOMAIN }}"
     EMAIL_TO: "{{ EMAIL_TO }}"
     DUCKDNS_TOKEN: "{{ DUCKDNS_TOKEN }}"
   register: ssl_setup
@@ -439,4 +439,3 @@ MONITORING_DOMAIN: "{{ MONITORING_DOMAIN }}"
       PostgreSQL client installed.
       SQLite fallback ready.
       No local PostgreSQL server installed.
-
