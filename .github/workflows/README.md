@@ -30,8 +30,6 @@ These workflows are pipeline orchestrators.
 
 .github/workflows/
 ├─ edgepaas.yml       # Full production pipeline
-├─ cached_version.yml # Optional build optimization & experimentation
-├─ test.yml           # Experimental / validation pipeline
 └─ README.md          # Directory marker / placeholder
 
 # ------------------------------------------------------------
@@ -124,46 +122,3 @@ Job: final_report
   - Failures are not silent
   - Provides full visibility of deployment
 
-# ------------------------------------------------------------
-#  test.yml — EXPERIMENTAL PIPELINE
-# ------------------------------------------------------------
-
-Purpose:
-
-- Test workflow logic
-- Validate Docker builds
-- Verify Ansible changes
-- Debug safely without touching infra
-
-Key Differences from edgepaas.yml:
-
-- No Terraform stage
-- Faster iteration
-- Safe sandbox for testing
-- Mirrors production pipeline where possible
-
-# ------------------------------------------------------------
-#  EXECUTION FLOW SUMMARY
-# ------------------------------------------------------------
-```
-workflow_dispatch
-        ↓
-Terraform (OIDC + IaC)
-        ↓
-Docker Build (blue & green)
-        ↓
-Ansible Deploy (blue/green switch)
-        ↓
-Final Report (email + status)
-```
-
-# ------------------------------------------------------------
-#  GUARANTEES
-# ------------------------------------------------------------
-
-- Deployment requires known-good infrastructure
-- No traffic switch without health checks
-- Immutable builds ensure repeatable deployments
-- Failures are explicit, not silent
-- No static AWS credentials required
-- No manual mutation of production hosts
