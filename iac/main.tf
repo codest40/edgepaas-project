@@ -1,3 +1,4 @@
+
 # ============================================================
 # EdgePaaS Terraform — Main Infrastructure
 # ============================================================
@@ -22,7 +23,7 @@ resource "aws_subnet" "public" {
   availability_zone       = each.value.az
   map_public_ip_on_launch = true
 
-  tags = { Name = "edgepaas-public-${each.value.az}" } # Subnet naming
+  tags = { Name = "edgepaas-public-${each.value.az}" }
 }
 
 # ----------------------------
@@ -78,7 +79,7 @@ resource "aws_security_group" "this" {
       to_port = (ingress.key == 1 ? 80 :
         ingress.key == 2 ? 22 :
         ingress.key == 3 ? 443 :
-        ingress.key == 4 ? 8080 :    
+        ingress.key == 4 ? 8080 :
         ingress.key == 5 ? 8081 :
         ingress.key == 6 ? 9090 : 3000
       )
@@ -108,7 +109,7 @@ data "aws_ami" "amazon_linux" {
 
   filter {
     name   = "name"
-    values = ["al2023-ami-*-x86_64"] # Amazon Linux 2023, x86_64
+    values = ["al2023-ami-*-x86_64"]
   }
 
   filter {
@@ -136,13 +137,14 @@ resource "aws_instance" "this" {
 }
 
 # ----------------------------
-# EBS Volume for Docker 
+# EBS Volume for Docker
 # ----------------------------
 resource "aws_ebs_volume" "docker" {
   availability_zone = aws_instance.this["public_app"].availability_zone
   size              = 20
   type              = "gp3"
-  tags              = { Name = "edgepaas-docker-volume" }
+
+  tags = { Name = "edgepaas-docker-volume" }
 }
 
 resource "aws_volume_attachment" "docker_attach" {
@@ -150,3 +152,11 @@ resource "aws_volume_attachment" "docker_attach" {
   volume_id   = aws_ebs_volume.docker.id
   instance_id = aws_instance.this["public_app"].id
 }
+
+# ----------------------------
+# Profile
+# ----------------------------
+# variable "profile" {
+#   description = "Profile"
+#   type        = string
+# }
